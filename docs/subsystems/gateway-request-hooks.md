@@ -224,9 +224,12 @@ a line fails only its own call (#7306): a plugin's error text, an RPC result.
   100milionseek's and Coarena's own words, which name their vendor, on any
   provider. Every image counts, those in a tool_result too. An image the
   request carries again byte for byte is left out where it came earlier
-  first (`imageShownLater`, the latest copy kept); then the oldest go,
-  with every earlier copy of one; the latest user message's are kept, and
-  a request with no cap or within it goes as the same bytes. Session files are never touched.
+  first (`imageShownLater`, the latest copy kept); then the oldest go in
+  batches of `max(1, cap/4)` (`imageOverCapText(cap)`, naming the count cap
+  and warning that re-opening omitted images evicts others), with every
+  earlier copy of one, so subsequent turns keep a stable prefix for prompt
+  caching; the latest user message's are kept, and a request with no cap or
+  within it goes as the same bytes. Session files are never touched.
   A provider given an image size (`ImageSide`, the editor's Advanced ›
   Image size, `magpie provider set <id> image-size=1024`; loved0ln on X)
   has every inline image of its requests fitted to that long edge and

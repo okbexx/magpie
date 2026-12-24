@@ -154,7 +154,7 @@ func TestMaxImagesCountsToolResults(t *testing.T) {
 	if strings.Contains(got, "OLDA") || strings.Contains(got, "MIDA") || !strings.Contains(got, "MIDB") || !strings.Contains(got, "NEWA") {
 		t.Errorf("not the two oldest left out, the newest kept: %s", got)
 	}
-	if strings.Count(got, imageOverCap) != 2 {
+	if strings.Count(got, imageOverCapText(2)) != 2 {
 		t.Errorf("the left-out images aren't said: %s", got)
 	}
 	if !strings.Contains(got, `"tool_use_id":"tu_1"`) || !strings.Contains(got, `"id":"tu_1"`) {

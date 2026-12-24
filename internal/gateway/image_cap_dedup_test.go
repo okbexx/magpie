@@ -64,7 +64,7 @@ func shotsLeft(t *testing.T, out string, want, gone []int, shownLater, overCap i
 	if c := strings.Count(out, imageShownLater); c != shownLater {
 		t.Errorf("%d images said to be shown later, not %d", c, shownLater)
 	}
-	if c := strings.Count(out, imageOverCap); c != overCap {
+	if c := strings.Count(out, imageOverCapText(10)); c != overCap {
 		t.Errorf("%d images said to be over the cap, not %d", c, overCap)
 	}
 	if !strings.Contains(out, "the latest ask") {
@@ -99,14 +99,16 @@ func TestImagesShownAgainLeftOutFirst(t *testing.T) {
 }
 
 // A history image the latest user message shows again is left out of the
-// history, the latest message kept whole; then the oldest go as before.
+// history, the latest message kept whole; then the oldest go in a batch
+// (step = max(1, 10/4) = 2, so rawOver = 1 leaves 0 and 1 out to leave
+// prompt-cache headroom for the next image).
 func TestImagesShownAgainInTheLatestAsk(t *testing.T) {
 	body := shotsChat("m", []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 90}, []int{90})
 	out, left, ok := withoutImagesOver(provider.Chat, []byte(body), 10)
-	if !ok || left != 2 {
-		t.Fatalf("ok %v, %d left out, not 2", ok, left)
+	if !ok || left != 3 {
+		t.Fatalf("ok %v, %d left out, not 3", ok, left)
 	}
-	shotsLeft(t, string(out), []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 90}, []int{0}, 1, 1)
+	shotsLeft(t, string(out), []int{2, 3, 4, 5, 6, 7, 8, 9, 90}, []int{0, 1}, 1, 2)
 	if !strings.HasSuffix(string(out), fmt.Sprintf(`{"type":"image_url","image_url":{"url":%q}}]}]}`, capShot(90))) {
 		t.Error("the latest ask's image is not where it was")
 	}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"fmt"
 	"log"
 	"net/http"
 	"strconv"
@@ -61,9 +62,14 @@ var imageCapWords = []imageCapRefusal{
 	{lazyre.New(`Coarena: A request may carry at most (\d+) images\.`), false},
 }
 
-// imageOverCap stands where an image over the cap was left out. It goes
-// to the vendor, so it names neither magpie nor the vendor.
-const imageOverCap = "[An earlier image was omitted here to keep this request within the model's image limit.]"
+// imageOverCapText stands where an image over the cap was left out. It goes
+// to the vendor, so it names neither magpie nor the vendor. Naming the cap
+// (and that it is by image count, not size, and that re-opening omitted
+// images evicts others) keeps agents from re-reading or resizing images in
+// an N+1 > N loop.
+func imageOverCapText(most int) string {
+	return fmt.Sprintf("[An earlier image was omitted: this request is capped at %d images by count, not image size. Re-opening omitted images will evict other images rather than showing more than %d at once; inspect in smaller batches or rely on earlier notes.]", most, most)
+}
 
 // copilotAccount is whether p is a Copilot account, whose refusal of too
 // many images names no vendor.
@@ -168,17 +174,20 @@ const imageShownLater = "[This image is omitted here; the same image appears aga
 // for byte as it came: first an image the conversation carries again
 // later, byte for byte (a screenshot read twice, an image attached again),
 // is left out where it came earlier for imageShownLater, and then, while
-// still over, the oldest history images are left out for imageOverCap,
-// with every earlier copy of one. The latest user message is kept whole.
-// ok is false, and body as it came, when leaving every earlier one out
-// doesn't bring it there.
+// still over, the oldest history images are left out in batches for
+// imageOverCapText(most), with every earlier copy of one. Batching by a
+// quarter of the cap leaves headroom so the next turn's new image keeps
+// the prefix byte-for-byte identical for prompt caching. The latest user
+// message is kept whole. ok is false, and body as it came, when leaving
+// every earlier one out doesn't bring it there.
 func withoutImagesOver(to provider.Protocol, body []byte, most int) (out []byte, left int, ok bool) {
-	all := bodyImages(to, body, 0, true, imageOverCap)
+	said := imageOverCapText(most)
+	all := bodyImages(to, body, 0, true, said)
 	if len(all) <= most {
 		return body, 0, true
 	}
 	history, gone := map[int]bool{}, map[int]string{}
-	for _, im := range bodyImages(to, body, 0, false, imageOverCap) {
+	for _, im := range bodyImages(to, body, 0, false, said) {
 		history[im.at], gone[im.at] = true, im.with
 	}
 	later := map[int]string{}
@@ -213,6 +222,13 @@ func withoutImagesOver(to provider.Protocol, body []byte, most int) (out []byte,
 	over := latest + len(hist) - most
 	if over > len(hist) {
 		return body, 0, false
+	}
+	if over > 0 {
+		// Evict in batches of a quarter of the cap so adding one more
+		// image on the next turn keeps the prefix unchanged and preserves
+		// the prompt cache, mirroring body_cap.go's capRoom headroom.
+		step := max(1, most/4)
+		over = min(len(hist), ((over+step-1)/step)*step)
 	}
 	with := map[int]string{}
 	for h, c := range copiesOf {

@@ -83,7 +83,7 @@ func TestCopilotGeminiImagesOverCap(t *testing.T) {
 		if strings.Contains(got, "SHOT00") || strings.Contains(got, "SHOT01") || !strings.Contains(got, "SHOT02") {
 			t.Error("not the two oldest images left out")
 		}
-		if strings.Count(got, imageOverCap) != 2 {
+		if strings.Count(got, imageOverCapText(10)) != 2 {
 			t.Errorf("the left-out images aren't said: %.300s", got)
 		}
 		if !strings.Contains(got, "SHOT90") || !strings.Contains(got, "the latest ask") {
@@ -121,7 +121,7 @@ func TestCopilotGeminiImagesUnderCapUntouched(t *testing.T) {
 	if rec := postCapChat(t, s, at); rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body.String())
 	}
-	if got := sent[len(sent)-1]; strings.Contains(got, imageOverCap) || strings.Count(got, `"type":"image_url"`) != 10 {
+	if got := sent[len(sent)-1]; strings.Contains(got, imageOverCapText(10)) || strings.Count(got, `"type":"image_url"`) != 10 {
 		t.Fatalf("a request at the cap was changed: %.300s", got)
 	}
 	before := len(sent)
@@ -181,7 +181,7 @@ func TestMaxImagesFitsBeforeSending(t *testing.T) {
 	if strings.Contains(got, "SHOT00") || strings.Contains(got, "SHOT03") || !strings.Contains(got, "SHOT04") {
 		t.Error("not the four oldest images left out")
 	}
-	if strings.Count(got, imageOverCap) != 4 {
+	if strings.Count(got, imageOverCapText(8)) != 4 {
 		t.Errorf("the left-out images aren't said: %.300s", got)
 	}
 	if !strings.Contains(got, "SHOT90") || !strings.Contains(got, "the latest ask") {
@@ -213,7 +213,7 @@ func TestMaxImagesUnderCapUntouched(t *testing.T) {
 	// left out for the placeholder
 	same := func(got, was string) bool {
 		return strings.Count(got, `"type":"image_url"`) == strings.Count(was, `"type":"image_url"`) &&
-			!strings.Contains(got, imageOverCap) &&
+			!strings.Contains(got, imageOverCapText(8)) &&
 			strings.Contains(got, "the latest ask")
 	}
 	at := imageChat("eightmax/m1", 7, 1)
@@ -288,7 +288,7 @@ func TestImageCapOtherVendorUntouched(t *testing.T) {
 	if len(calls) != 1 {
 		t.Fatalf("asked %d times", len(calls))
 	}
-	if strings.Contains(string(calls[0]), imageOverCap) || strings.Count(string(calls[0]), `"type":"image_url"`) != 12 {
+	if strings.Contains(string(calls[0]), imageOverCapText(10)) || strings.Count(string(calls[0]), `"type":"image_url"`) != 12 {
 		t.Fatalf("another vendor's request was changed: %.300s", calls[0])
 	}
 }
